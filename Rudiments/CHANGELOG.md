@@ -26,6 +26,18 @@ JSON-only tuning of existing `attributes` (e.g. retting timings) is a PATCH. A n
 
 ---
 
+## [2.4.2] — 2026-12-18 — Scutching on a held swing
+
+### Fixed
+- **Holding left mouse with a scutching sword now keeps scutching.** Only the first stroke used to
+  land. The swing animation kept looping, but you had to click again for each stroke. Each stroke
+  wears the sword, and the server then sends the client a fresh copy of it, which dropped the
+  sword's note of which board it was working on. The client took that as the end of the swing.
+  The sword now picks the board up again from the crosshair and carries on, without counting the
+  same stroke twice.
+
+---
+
 ## [2.4.1] — 2026-11-23 — Scutch board shows the server's numbers
 
 ### Fixed
