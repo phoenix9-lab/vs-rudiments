@@ -41,10 +41,7 @@ namespace Rudiments.SRC.Common.Items
                 return;
             }
 
-            slot.Itemstack.TempAttributes.SetInt(PosXKey, blockSel.Position.X);
-            slot.Itemstack.TempAttributes.SetInt(PosYKey, blockSel.Position.InternalY);
-            slot.Itemstack.TempAttributes.SetInt(PosZKey, blockSel.Position.Z);
-            slot.Itemstack.TempAttributes.SetInt(StrokeKey, -1);
+            Stash(slot, blockSel.Position, -1);
 
             // PreventDefaultAction plays the swing animation on both sides and calls *Step / *Stop,
             // but does not break blocks — so the board takes no damage from being scutched on.
@@ -55,8 +52,20 @@ namespace Rudiments.SRC.Common.Items
         {
             if (slot?.Itemstack == null) return false;
 
+            float strokesPerSecond = GameMath.Clamp(RudimentsModSystem.Config.ScutchStrokesPerSecond, 0.1f, 20f);
+            int strokeNo = (int)(secondsPassed * strokesPerSecond);
+
+            // Every stroke damages the sword and marks the slot dirty, so the server sends the client
+            // a fresh stack, and TempAttributes are never synced. Losing the stash used to end the
+            // swing after the first stroke while the animation kept looping. Re-stash from the board
+            // still under the crosshair, counting this stroke as already landed so none is doubled.
             BlockPos pos = StashedPos(slot);
-            if (pos == null) return false;
+            if (pos == null)
+            {
+                if (blockSelection == null) return false;
+                pos = blockSelection.Position.Copy();
+                Stash(slot, pos, strokeNo);
+            }
 
             // Aim drift mid-swing must not retarget the strokes, but walking away ends them.
             if (byEntity.Pos.XYZ.DistanceTo(pos.ToVec3d().Add(0.5, 0.5, 0.5)) > MaxWorkDistance) return false;
@@ -64,8 +73,6 @@ namespace Rudiments.SRC.Common.Items
 
             if (byEntity.World.BlockAccessor.GetBlockEntity(pos) is not BlockEntityScutchBoard be || be.IsEmpty) return false;
 
-            float strokesPerSecond = GameMath.Clamp(RudimentsModSystem.Config.ScutchStrokesPerSecond, 0.1f, 20f);
-            int strokeNo = (int)(secondsPassed * strokesPerSecond);
             if (strokeNo == slot.Itemstack.TempAttributes.GetInt(StrokeKey, -1)) return true;
 
             slot.Itemstack.TempAttributes.SetInt(StrokeKey, strokeNo);
@@ -126,6 +133,14 @@ namespace Rudiments.SRC.Common.Items
                 slot.Itemstack.TempAttributes.GetInt(PosXKey),
                 slot.Itemstack.TempAttributes.GetInt(PosYKey),
                 slot.Itemstack.TempAttributes.GetInt(PosZKey));
+        }
+
+        private static void Stash(ItemSlot slot, BlockPos pos, int stroke)
+        {
+            slot.Itemstack.TempAttributes.SetInt(PosXKey, pos.X);
+            slot.Itemstack.TempAttributes.SetInt(PosYKey, pos.InternalY);
+            slot.Itemstack.TempAttributes.SetInt(PosZKey, pos.Z);
+            slot.Itemstack.TempAttributes.SetInt(StrokeKey, stroke);
         }
 
         private static void ClearStash(ItemSlot slot)
